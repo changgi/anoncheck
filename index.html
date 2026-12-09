@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anoncheck — 이 자료에서 누가 드러나는가</title>
+<meta name="description" content="가명처리한 표에서 직접식별자 잔존, 준식별자 조합의 k-익명성, 유일 조합과 억제할 행을 세어 공개 가능성을 판정하는 정적 도구. 자료는 브라우저를 떠나지 않습니다.">
+<link rel="canonical" href="https://changgi.github.io/anoncheck/">
+<meta name="theme-color" content="#f3f1ea">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Anoncheck">
+<meta property="og:title" content="이 자료에서 누가 드러나는가">
+<meta property="og:description" content="가명처리한 표의 직접식별자·k-익명성·유일 조합·억제 행을 한 화면에서. 자료는 전송되지 않습니다.">
+<meta property="og:url" content="https://changgi.github.io/anoncheck/">
+<meta property="og:image" content="https://changgi.github.io/anoncheck/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Anoncheck 화면 — 묶음 크기 분포와 위험 조합 표">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Anoncheck — 이 자료에서 누가 드러나는가">
+<meta name="twitter:description" content="k-익명성·유일 조합·억제할 행을 한 화면에서. 브라우저 안에서만.">
+<meta name="twitter:image" content="https://changgi.github.io/anoncheck/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/app.css" as="style">
+<link rel="stylesheet" href="assets/app.css">
+<script src="i18n.js" data-base="ko" data-slot=".topbar__inner" data-ink="dark" defer></script>
+<style>
+  :focus-visible { outline: 2px solid #8a5a1f; outline-offset: 2px; }
+  a, button, input, select, textarea, summary, [role="button"] { touch-action: manipulation; }
+  html { overflow-x: clip; }
+</style>
+<script id="lang-boot">
+/* 언어를 첫 페인트 전에 정한다 — ?lang → localStorage → 시간대·브라우저 언어. */
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('lang');
+    var s = null;
+    try { s = localStorage.getItem('i18n-lang'); } catch (e) {}
+    var l = (p === 'en' || p === 'ko') ? p : (s === 'en' || s === 'ko') ? s :
+      ((Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Seoul' ||
+        String(navigator.language || '').toLowerCase().indexOf('ko') === 0) ? 'ko' : 'en');
+    document.documentElement.lang = l;
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.setAttribute('data-i18n-source', (p === 'en' || p === 'ko') ? 'url' : (s ? 'stored' : 'auto'));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#input">자료 넣기로 바로 가기</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="brand" href="./" aria-label="Anoncheck 홈">
+      <span class="brand__mark" aria-hidden="true">AC</span>
+      <span class="brand__name"><b>Anoncheck</b><span>재식별 위험 판정</span></span>
+    </a>
+    <nav class="topnav" aria-label="주요 섹션">
+      <a href="#input">자료</a>
+      <a href="#scorecard">판정</a>
+      <a href="#groups">묶음</a>
+      <a href="#riskgroups">위험 조합</a>
+      <a href="#fixes">할 일</a>
+      <a href="#report">보고서</a>
+      <a href="#method">규칙</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="eyebrow">Who is still in the data</p>
+      <h1 id="hero-title">이 자료에서<br>누가 드러나는가</h1>
+      <p class="lede">가명처리한 표를 그대로 넣으면 이름·주민번호 같은 직접식별자가 남았는지, 준식별자(성별·연령·지역·직업)를 묶었을 때 같은 묶음이 몇 건씩 남는지 셉니다. k에 못 미치는 묶음과 그 행 번호, 어떤 열을 빼면 기준을 넘는지, 몇 행을 억제해야 하는지까지 한 화면에서 보여 줍니다. 붙여넣은 자료는 저장되지도 전송되지도 않습니다.</p>
+      <div class="cta-row">
+        <button class="btn" id="sample-busy" type="button">바로 진단하기</button>
+        <a class="btn ghost" href="#input">내 자료 넣기</a>
+        <a class="btn ghost" href="#method">판정 규칙</a>
+      </div>
+      <ul class="proof">
+        <li><b>k≥5</b><span>기본 기준</span></li>
+        <li><b>24</b><span>표본 묶음</span></li>
+        <li><b>48</b><span>표본 억제 행</span></li>
+        <li><b>0</b><span>전송</span></li>
+      </ul>
+    </div>
+
+    <div class="specimen" aria-label="재식별 위험 진단 요약">
+      <div class="specimen__head">
+        <b>진단 · 한빛복지관 상담 48건</b>
+        <span>48행 · 8열</span>
+      </div>
+      <div class="specimen__body">
+        <div class="specimen__best">
+          <span class="grade">F</span>
+          <span class="specimen__num">33.0</span>
+          <span class="specimen__unit">/ 100<br>유일 조합 48 / 48행</span>
+        </div>
+        <ul class="axis-mini" aria-label="네 축">
+          <li data-on="0"><i></i>직접식별자</li>
+          <li data-on="0"><i></i>k-익명성</li>
+          <li data-on="0"><i></i>유일·희귀</li>
+          <li data-on="1"><i></i>품질</li>
+        </ul>
+        <table class="mini">
+          <thead><tr><th>열</th><th>값</th><th>성격</th></tr></thead>
+          <tbody>
+            <tr><td>성명</td><td>12</td><td>직접</td></tr>
+            <tr><td>연령</td><td>17</td><td>준식별</td></tr>
+            <tr><td>거주지</td><td>11</td><td>준식별</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="specimen__foot"><span>이름 <b>1열</b></span><span>k <b>1</b></span><span>억제 <b>48행</b></span></div>
+    </div>
+  </div>
+</section>
+
+<section id="input" class="sec" aria-labelledby="input-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">01 — 자료</p>
+      <h2 id="input-title">가명처리한 표를 머리글까지 그대로 넣으세요</h2>
+      <p class="sec__lede">쉼표·탭을 모두 받고, 엑셀에서 복사한 표를 붙여넣어도 됩니다. 머리글 이름으로 직접식별자와 준식별자를 가려내며, 아래 칩에서 직접 고칠 수 있습니다. 자료는 브라우저 안에서만 읽습니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>자료 표</h3>
+        <span class="panel__note" id="input-status">—</span>
+      </div>
+      <div class="toolbar">
+        <label class="file"><input type="file" id="file-input" accept=".csv,.tsv,.txt,text/csv,text/plain"><span>표 파일 고르기</span></label>
+        <button class="btn small ghost" id="sample-busy-2" type="button">표본 — 그대로 두면 드러나는 표</button>
+        <button class="btn small ghost" id="sample-clean" type="button">표본 — 충분히 묶은 표</button>
+        <div class="toolbar__right">
+          <button class="btn small" id="run-btn" type="button">진단하기</button>
+          <button class="btn small ghost" id="clear-btn" type="button">비우기</button>
+        </div>
+      </div>
+      <label class="visually-hidden" for="doc-text">가명처리한 자료 표</label>
+      <textarea id="doc-text" cols="120" rows="10" spellcheck="false"></textarea>
+      <div class="toolbar toolbar--after">
+        <label class="field" for="k-select"><span>k 기준</span></label>
+        <select class="text-input" id="k-select">
+          <option value="3">k ≥ 3</option>
+          <option value="5" selected>k ≥ 5</option>
+          <option value="10">k ≥ 10</option>
+        </select>
+        <label class="field" for="sens-select"><span>민감한 열(l-다양성)</span></label>
+        <select class="text-input" id="sens-select">
+          <option value="-1">고르지 않음</option>
+        </select>
+      </div>
+      <div class="colchips" id="cols-box" aria-live="polite"></div>
+      <p class="hint" id="input-hint">머리글 예 — 사례번호, 성별, 연령, 거주지, 직업, 장애유형. 준식별자로 쓸 열을 눌러 켜고 끄면 판정이 바로 다시 계산됩니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="scorecard" class="sec sec--alt" aria-labelledby="score-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">02 — 판정</p>
+      <h2 id="score-title">이대로 공개해도 되는 자료인가</h2>
+      <p class="sec__lede">점수는 네 축의 합입니다. 점수와 별도로, 이 진단으로 알 수 없는 것(이 표 밖의 자료와 맞추는 위험, 값 자체의 민감도)을 늘 함께 적습니다.</p>
+    </div>
+
+    <div class="score-grid">
+      <div class="panel score-panel">
+        <div class="panel__head"><h3>판정 점수</h3><span class="panel__note" id="score-note">—</span></div>
+        <div class="score-big">
+          <span class="grade grade--lg" id="grade">—</span>
+          <span class="score-num" id="score">—</span>
+          <span class="score-unit">/ 100</span>
+        </div>
+        <div class="gate" id="gate">—</div>
+        <ul class="counts">
+          <li><b id="c-high">0</b><span>높음</span></li>
+          <li><b id="c-med">0</b><span>보통</span></li>
+          <li><b id="c-low">0</b><span>낮음</span></li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h3>네 축</h3><span class="panel__note" id="axes-note">—</span></div>
+        <div class="axes" id="axis-bars"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>발견한 것</h3>
+        <div class="segmented" role="group" aria-label="심각도 필터">
+          <button class="seg" data-sev="all" aria-pressed="true" type="button">전체</button>
+          <button class="seg" data-sev="high" aria-pressed="false" type="button">높음</button>
+          <button class="seg" data-sev="med" aria-pressed="false" type="button">보통</button>
+          <button class="seg" data-sev="low" aria-pressed="false" type="button">낮음</button>
+        </div>
+      </div>
+      <ul class="findings" id="findings" aria-live="polite"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="groups" class="sec" aria-labelledby="groups-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">03 — 묶음</p>
+      <h2 id="groups-title">같은 조합이 몇 건씩 남았나</h2>
+      <p class="sec__lede">준식별자를 모두 같은 값으로 가진 행을 한 묶음으로 셉니다. 묶음이 1행이면 그 사람은 표 안에서 혼자이고, 5행이면 다섯 사람 사이에 숨습니다. 막대는 묶음 크기별 묶음 수입니다.</p>
+    </div>
+
+    <ul class="vc-kpis" id="group-kpis">
+      <li><b id="k-k">—</b><span>가장 작은 묶음 k</span></li>
+      <li><b id="k-groups">0</b><span>묶음 수</span></li>
+      <li><b id="k-unique">0</b><span>유일 조합</span></li>
+      <li><b id="k-suppress">0</b><span>기준 미달 행</span></li>
+      <li><b id="k-rows">0</b><span>행</span></li>
+    </ul>
+
+    <div class="panel">
+      <div class="panel__head"><h3>묶음 크기 분포</h3><span class="panel__note" id="hist-note">—</span></div>
+      <div class="tb-bars" id="hist-chart"></div>
+      <ul class="legend legend--inline">
+        <li data-k="met"><i></i>기준 충족</li>
+        <li data-k="short"><i></i>기준 미달</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><h3>열별 값의 수</h3><span class="panel__note" id="cols-note">—</span></div>
+      <div class="tb-bars" id="cols-chart"></div>
+      <p class="hint" id="cols-hint">값의 수가 행 수에 가까운 열일수록 그 열 하나로도 사람이 좁혀집니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="riskgroups" class="sec sec--alt" aria-labelledby="risk-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">04 — 위험 조합</p>
+      <h2 id="risk-title">먼저 지울 묶음</h2>
+      <p class="sec__lede">작은 묶음부터 세웁니다. 묶음의 값을 그대로 옮기지 않고 행 번호만 적습니다 — 이 화면은 위험을 지적하는 자리이고, 값을 다시 펼쳐 놓는 자리가 아닙니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><h3>작은 묶음</h3><span class="panel__note" id="risk-note">—</span></div>
+      <div class="table-scroll">
+        <table class="grid grid--groups" id="group-table">
+          <thead><tr><th>묶음</th><th>크기</th><th>행 번호</th><th>판정</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="toolbar">
+        <button class="btn small ghost" id="export-csv" type="button">묶음 CSV</button>
+        <span class="hint" id="group-status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><h3>줄일 열 제안</h3><span class="panel__note" id="advice-note">—</span></div>
+      <div id="advice" class="note" style="margin:0"></div>
+    </div>
+  </div>
+</section>
+
+<section id="fixes" class="sec" aria-labelledby="fixes-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">05 — 할 일</p>
+      <h2 id="fixes-title">이번 주에 고칠 세 가지</h2>
+      <p class="sec__lede">점수를 가장 많이 잃은 축부터 정합니다. 열을 빼는 것은 정보를 줄이는 일이므로, 무엇을 잃는지 함께 적습니다.</p>
+    </div>
+    <div class="fixes" id="fix-cards"></div>
+    <div class="panel">
+      <div class="panel__head"><h3>확인 목록</h3><span class="panel__note" id="fix-note">—</span></div>
+      <ol class="report" id="fix-list"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="report" class="sec sec--alt" aria-labelledby="report-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">06 — 보고서</p>
+      <h2 id="report-title">숫자에 조건을 붙여</h2>
+      <p class="sec__lede">문장마다 그 숫자가 나온 조건(행 수, 고른 준식별자, k 기준)을 함께 적습니다. 이 보고서는 공개 심의를 대신하지 않고, 심의에 올릴 근거만 남깁니다.</p>
+    </div>
+    <div class="panel">
+      <ol class="report" id="report-body"></ol>
+      <div class="toolbar">
+        <button class="btn small ghost" id="copy-report" type="button">문장 복사</button>
+        <button class="btn small ghost" id="export-md" type="button">Markdown 저장</button>
+        <button class="btn small ghost" id="export-csv-2" type="button">CSV 저장</button>
+        <button class="btn small ghost" id="print-report" type="button">인쇄 · PDF</button>
+      </div>
+      <p class="hint" id="report-status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="sec" aria-labelledby="method-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">07 — 규칙</p>
+      <h2 id="method-title">무엇을 세고, 무엇은 세지 않는가</h2>
+    </div>
+
+    <div class="method">
+      <div class="mcard">
+        <span class="mnum">RULE 1</span>
+        <h3>k-익명성은 묶음의 최솟값이다</h3>
+        <p>준식별자를 모두 같은 값으로 가진 행을 한 묶음으로 보고, 가장 작은 묶음의 크기를 k라 합니다. k가 1이면 누군가는 표 안에서 혼자이고, k가 5면 같은 조합이 다섯 행 있어 그중 누구인지 가려집니다. 기준 k는 기관·자료에 따라 다르므로 3·5·10 중에서 고릅니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 2</span>
+        <h3>억제와 열 빼기는 다르다</h3>
+        <p>기준에 못 미치는 묶음의 행을 지우면 k는 올라가지만 그만큼 자료가 줄어듭니다. 열을 빼면 모든 행이 남지만 그 열의 정보가 사라집니다. 이 도구는 둘 다 계산해 보여 주고, 어느 쪽을 택할지는 자료의 쓰임을 아는 사람이 정합니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 3</span>
+        <h3>자료는 남지 않는다</h3>
+        <p>붙여넣은 표는 브라우저 안에서만 읽고, 진단이 끝나면 아무것도 저장하지 않습니다. 내려받는 보고서·CSV에는 값이 아니라 묶음 크기와 행 번호만 담깁니다. 표본은 모두 가상 기관의 가상 사례입니다.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b4a6b" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 4-6"/></svg>
+      <p>이 진단은 이 표 안만 봅니다. 같은 사람이 든 다른 자료(주민등록, 복지 대장, SNS)와 맞추는 위험, 값 자체가 민감한 정도, 시간이 지나 사람이 바뀌는 문제는 세지 못합니다. k를 넘겼다고 공개가 끝나는 것이 아니며, 공개 심의와 기관의 가명처리 기준을 대신하지 않습니다.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <strong>Anoncheck</strong>
+        <p>가명처리한 표에서 직접식별자 잔존과 준식별자 조합의 k-익명성, 유일 조합과 억제할 행을 세어 공개 가능성을 판정하는 정적 페이지입니다. 자료를 저장하거나 어디로 보내지 않습니다.</p>
+      </div>
+      <nav class="foot-links" aria-label="바닥글 링크">
+        <a href="https://github.com/changgi/anoncheck">GitHub 저장소</a>
+        <a href="https://github.com/changgi/anoncheck/blob/main/README.md">사용 안내</a>
+        <a href="https://github.com/changgi/anoncheck/blob/main/LICENSE">MIT 라이선스</a>
+        <a href="#method">판정 규칙</a>
+        <a href="https://changgi.archives.ai.kr/">만든 사람</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 송창기 · MIT License · 개인정보 처리 없음(no server)</span>
+      <span>버전 <code>v1.0.0</code> · 외부 CDN 0 · 정적 페이지</span>
+    </div>
+  </div>
+</footer>
+
+<noscript>
+  <p style="padding:16px;background:#f7ecdc;color:#6f3f10">이 도구는 브라우저에서 묶음을 셉니다. JavaScript를 켜 주세요.</p>
+</noscript>
+
+<script type="module" src="assets/app.js?v=20261209a"></script>
+</body>
+</html>

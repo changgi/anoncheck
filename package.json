@@ -1,0 +1,16 @@
+{
+  "name": "anoncheck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Anoncheck — 가명처리한 표의 직접식별자·k-익명성·유일 조합·억제 행을 세어 공개 가능성을 판정한다 (정적 페이지, 전송 0)",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run --pool=forks",
+    "e2e": "python3 scripts/e2e_check.py",
+    "check": "python3 harness/check.py"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  }
+}
